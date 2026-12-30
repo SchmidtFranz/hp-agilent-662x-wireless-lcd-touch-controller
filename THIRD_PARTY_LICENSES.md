@@ -1,8 +1,11 @@
 # Third-Party Libraries & Licenses
 
-This repository licenses its original ESP32 firmware (`lcd_controller/`, `psu_bridge/`, `shared/`) and documentation (`docs/`, `README.md`) under the **MIT License** (see [`LICENSE`](LICENSE)).
+## License Scope
 
-The project also uses or includes the following open-source libraries and firmware components, each governed by its own license:
+- **Original code & documentation** in `lcd_controller/`, `psu_bridge/`, `shared/`, `docs/`, and `README.md` are licensed under the **MIT License** (see [`LICENSE`](LICENSE)). None of these directories copy, include, or link against GPLv3 code from `ar488/`.
+- **Standalone Arduino Nano GPIB firmware** in `ar488/` is a separate binary flashed onto a separate microcontroller (communicating solely over UART) and remains licensed under the **GNU General Public License v3.0 (GPLv3)** (see [`ar488/COPYING`](ar488/COPYING)).
+
+The project uses or includes the following open-source libraries and firmware components, each governed by its own license:
 
 ---
 
@@ -35,6 +38,7 @@ Declared in [`lcd_controller/main/idf_component.yml`](lcd_controller/main/idf_co
 | Component | Version | License | Upstream | Role |
 |---|---|---|---|---|
 | **AR488 GPIB Controller** | `0.53.46` | **GNU General Public License v3.0 (GPLv3)** | https://github.com/Twilight-Logic/AR488 | Bit-banged IEEE-488/GPIB controller on Arduino Nano |
+| **DEVNULL** *(vendored inside `AR488_ComPorts.h/.cpp`)* | `0.1.5` | **MIT License** | https://github.com/RobTillaart/DEVNULL | Null `Stream` helper by Rob Tillaart (bundled by upstream AR488) |
 | **Arduino AVR Core (`SoftwareSerial`, `EEPROM`)** | `1.8.6` | **GNU LGPL v2.1+** | https://github.com/arduino/ArduinoCore-avr | Arduino Nano runtime libraries |
 
 ### GPLv3 Notice & Summary of Modifications in `ar488/`

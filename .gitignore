@@ -8,6 +8,8 @@
 ar488/Archive/
 ar488/Contributed/
 ar488/src-refactored/
+ar488/src/AR488-ESP8266-addon/
+ar488/src/test/
 ar488/AR488-manual.pdf
 
 # OS / Editor junk
