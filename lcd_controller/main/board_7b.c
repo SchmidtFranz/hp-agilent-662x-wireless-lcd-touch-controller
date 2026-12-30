@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Schmidt Franz */
+
 #include "board_7b.h"
 
 #include <string.h>

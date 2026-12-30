@@ -1,3 +1,8 @@
+/*
+ * Modified by Schmidt Franz on 2026-12-30 (GPLv3 Section 5a notice):
+ * - Fixed SoftwareSerial dataPort Stream& reference binding under AR_SERIAL_SWPORT.
+ * - Ensured SW_SERIAL_TX_PIN is initialized HIGH (UART idle) in startDataPort().
+ */
 #include <Arduino.h>
 #include "AR488_ComPorts.h"
 

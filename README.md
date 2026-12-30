@@ -159,11 +159,11 @@ idf.py -p COM5 flash
 
 ## Credits & Licensing
 
-- **Original firmware & documentation** (`lcd_controller/`, `psu_bridge/`, `shared/`, `docs/`, `README.md`) are licensed under the **[MIT License](LICENSE)** (attribution/copyright notice required).
-- **LCD & ESP-IDF libraries** (auto-fetched via ESP-IDF Component Manager):
-  - **LVGL** (`v9.6.1`, MIT License) — UI graphics engine
+- **Original firmware & documentation** (`lcd_controller/`, `psu_bridge/`, `shared/`, `docs/`, `README.md`) are licensed under the **[MIT License](LICENSE)** (`Copyright (c) 2026 Schmidt Franz` — attribution/copyright notice required). None of these directories include, copy, or link against GPLv3 code.
+- **LCD & ESP-IDF libraries** (auto-fetched via ESP-IDF Component Manager, not vendored in git):
+  - **LVGL** (`v9.6.1`, MIT License; bundled Montserrat fonts under SIL OFL 1.1) — UI graphics engine
   - **Espressif `esp_lvgl_port`** (`v2.9.3`, Apache-2.0) — LVGL ↔ ESP-IDF display/touch bridge
   - **Espressif `esp_lcd_touch` / `esp_lcd_touch_gt911`** (`v1.2.1` / `v1.2.2`, Apache-2.0) — GT911 capacitive touch driver
   - **Espressif ESP-IDF** (`v6.1.1`, Apache-2.0) — RGB LCD, I²C, ESP-NOW, UART, NVS
-- **Arduino Nano GPIB firmware** (`ar488/`) is a modified standalone build of [Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488) (`v0.53.46`) under the **GNU General Public License v3.0** (see [`ar488/COPYING`](ar488/COPYING)).
+- **Arduino Nano GPIB firmware** (`ar488/`) is a separate standalone firmware binary (communicating with `psu_bridge` strictly over an isolated UART serial link) based on [Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488) (`v0.53.46`, by John Chajecki, inspired by Emanuele Girlando; includes Rob Tillaart's `DEVNULL` v0.1.5 under MIT) and remains licensed under the **GNU General Public License v3.0** (see [`ar488/COPYING`](ar488/COPYING)).
 - See **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)** for the full dependency and license breakdown.

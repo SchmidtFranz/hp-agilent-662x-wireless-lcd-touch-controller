@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Schmidt Franz */
+
 #include "psu_state.h"
 #include "espnow_link.h"
 

@@ -1,3 +1,7 @@
+/*
+ * Modified by Schmidt Franz on 2026-12-30 (GPLv3 Section 5a notice):
+ * - Configured AR488_NANO layout with SoftwareSerial (AR_SERIAL_SWPORT) on D6 (RX) / D13 (TX) at 19200 baud.
+ */
 #ifndef AR488_CONFIG_H
 #define AR488_CONFIG_H
 

@@ -1,3 +1,9 @@
+/*
+ * Modified by Schmidt Franz on 2026-12-30 (GPLv3 Section 5a notice):
+ * - Guarded LED_BUILTIN (D13) initialization in setup() when D13 is used as SoftwareSerial TX.
+ * - Updated query detection (isQuery) to check for '?' anywhere in the command string so ++auto 2
+ *   supports legacy HP-IB parameterized queries (e.g. "VOUT? 1").
+ */
 //#pragma GCC diagnostic push
 //#pragma GCC diagnostic ignored "-Wtype-limits"
 //#pragma GCC diagnostic ignored "-Wunused-variable"

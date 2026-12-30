@@ -15,7 +15,8 @@ Declared in [`lcd_controller/main/idf_component.yml`](lcd_controller/main/idf_co
 
 | Component | Version | License | Upstream | Role |
 |---|---|---|---|---|
-| **LVGL (`lvgl/lvgl`)** | `9.6.1` | **MIT License** *(built-in Montserrat fonts: SIL OFL 1.1)* | https://github.com/lvgl/lvgl | UI graphics engine, widgets, and fonts |
+| **LVGL (`lvgl/lvgl`)** | `9.6.1` | **MIT License** | https://github.com/lvgl/lvgl | UI graphics engine and widgets |
+| **Montserrat Font** *(bundled in LVGL)* | — | **SIL Open Font License 1.1 (OFL-1.1)** | https://github.com/JulietaUla/Montserrat | Built-in `lv_font_montserrat_*` UI fonts by Julieta Ulanovsky et al. |
 | **Espressif `esp_lvgl_port`** | `2.9.3` | **Apache License 2.0** | https://components.espressif.com/components/espressif/esp_lvgl_port | LVGL display/touch port & FreeRTOS task integration |
 | **Espressif `esp_lcd_touch`** | `1.2.1` | **Apache License 2.0** | https://components.espressif.com/components/espressif/esp_lcd_touch | ESP-IDF touch controller abstraction |
 | **Espressif `esp_lcd_touch_gt911`** | `1.2.2` | **Apache License 2.0** | https://components.espressif.com/components/espressif/esp_lcd_touch_gt911 | GT911 capacitive touch controller driver for Waveshare 7B |
@@ -37,7 +38,7 @@ Declared in [`lcd_controller/main/idf_component.yml`](lcd_controller/main/idf_co
 
 | Component | Version | License | Upstream | Role |
 |---|---|---|---|---|
-| **AR488 GPIB Controller** | `0.53.46` | **GNU General Public License v3.0 (GPLv3)** | https://github.com/Twilight-Logic/AR488 | Bit-banged IEEE-488/GPIB controller on Arduino Nano |
+| **AR488 GPIB Controller** *(by John Chajecki, inspired by Emanuele Girlando)* | `0.53.46` | **GNU General Public License v3.0 (GPLv3)** | https://github.com/Twilight-Logic/AR488 | Bit-banged IEEE-488/GPIB controller on Arduino Nano |
 | **DEVNULL** *(vendored inside `AR488_ComPorts.h/.cpp`)* | `0.1.5` | **MIT License** | https://github.com/RobTillaart/DEVNULL | Null `Stream` helper by Rob Tillaart (bundled by upstream AR488) |
 | **Arduino AVR Core (`SoftwareSerial`, `EEPROM`)** | `1.8.6` | **GNU LGPL v2.1+** | https://github.com/arduino/ArduinoCore-avr | Arduino Nano runtime libraries |
 
