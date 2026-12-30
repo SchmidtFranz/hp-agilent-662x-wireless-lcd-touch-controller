@@ -12,7 +12,7 @@ From left to right:
 
 | Element | Description |
 |---|---|
-| **`≡` (Menu Button)** | Opens the **Power Supply Model & Limits** configuration page |
+| **`≡` (Menu Button)** | Opens the left-side fold-out navigation drawer (**`OCP / OVP Limits`** and **`PSU Model`**) |
 | **Model Title (`6624A`)** | Displays the active PSU model (`6621A`–`6629A` or `CUSTOM`) |
 | **Link Badge** | `LINK OK` (green), `GPIB ERR` (amber), `LINK LOST` / `FAILSAFE` (red), or `DEMO MODE` (amber, before bridge connects) |
 | **`FAILSAFE: 3.0s`** | Tappable toggle for the autonomous 3.0 s heartbeat failsafe (`FAILSAFE: 3.0s` ↔ `WDG: BYPASSED`) |
@@ -35,7 +35,17 @@ Up to 4 color-coded channel cards (`CH 1` Amber, `CH 2` Cyan, `CH 3` Emerald, `C
 
 ---
 
-## 3. PSU Model Selector & Custom Configuration (`≡` Menu)
+## 3. Left-Side Fold-Out Menu (`≡`)
+
+Tapping **`≡`** in the top-left corner folds out a left-side navigation drawer (tap anywhere outside to dismiss) with two pages:
+
+### 3.1 OCP / OVP Protection Limits
+- Configure per-channel **OVP (Over-Voltage Protection)** trip threshold (`1.00 V` up to channel `max + 10%`, sent via HP-IB `OVSET`).
+- Toggle per-channel **OCP (Over-Current Protection)** ON/OFF (shuts the output OFF when hitting `ISET` instead of staying in CC, sent via HP-IB `OCP`).
+- Displays live `OK` / `OVP TRIP` / `OCP TRIP` status per channel.
+- All OVP thresholds and OCP states are saved to NVS and restored on the PSU after reboot.
+
+### 3.2 PSU Model Selector & Custom Configuration
 
 Tap **`≡`** in the top-left corner to select any power supply in the **HP/Agilent 662xA** family or define a **Custom** supply:
 
@@ -68,5 +78,6 @@ All configuration is stored in ESP32-S3 NVS (`psu_cfg` namespace):
 - Custom channel count and per-channel min/max limits (`custom_cfg`)
 - Target GPIB address (`gpib_addr`)
 - Last programmed voltage and current setpoints (`vset_arr`, `iset_arr`)
+- Per-channel OVP trip limits and OCP enable states (`ovp_arr`, `ocp_arr`)
 
 On every reboot, **all outputs start OFF** (`output_on = 0`), and the saved setpoints are automatically sent to the PSU with `OUT 0` as soon as the wireless link connects.

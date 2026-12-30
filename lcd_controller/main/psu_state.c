@@ -81,14 +81,20 @@ static void save_setpoints_nvs(void)
 {
     uint32_t vsets[PSU_NUM_CHANNELS];
     uint32_t isets[PSU_NUM_CHANNELS];
+    uint32_t ovps[PSU_NUM_CHANNELS];
+    uint8_t  ocps[PSU_NUM_CHANNELS];
     for (int i = 0; i < PSU_NUM_CHANNELS; i++) {
         vsets[i] = s_state.ch[i].vset_mv;
         isets[i] = s_state.ch[i].iset_ma;
+        ovps[i]  = s_state.ch[i].ovp_mv;
+        ocps[i]  = s_state.ch[i].ocp_en;
     }
     nvs_handle_t h;
     if (nvs_open("psu_cfg", NVS_READWRITE, &h) == ESP_OK) {
         nvs_set_blob(h, "vset_arr", vsets, sizeof(vsets));
         nvs_set_blob(h, "iset_arr", isets, sizeof(isets));
+        nvs_set_blob(h, "ovp_arr",  ovps,  sizeof(ovps));
+        nvs_set_blob(h, "ocp_arr",  ocps,  sizeof(ocps));
         nvs_commit(h);
         nvs_close(h);
     }
@@ -137,11 +143,14 @@ void psu_state_init(void)
     psu_model_get_preset(PSU_MODEL_6624A, &s_state.profile);
     psu_model_get_preset(PSU_MODEL_CUSTOM, &s_state.custom_profile);
 
-    /* Default bench setpoints (outputs ALWAYS start OFF on boot) */
-    uint32_t def_v[PSU_NUM_CHANNELS] = { 5000, 3300, 12000, 24000 };
-    uint32_t def_i[PSU_NUM_CHANNELS] = { 1500, 1000,   500,   800 };
+    /* Default bench setpoints & protection (outputs ALWAYS start OFF on boot) */
+    uint32_t def_v[PSU_NUM_CHANNELS]   = {  5000,  3300, 12000, 24000 };
+    uint32_t def_i[PSU_NUM_CHANNELS]   = {  1500,  1000,   500,   800 };
+    uint32_t def_ovp[PSU_NUM_CHANNELS] = { 22000, 22000, 55000, 55000 };
+    uint8_t  def_ocp[PSU_NUM_CHANNELS] = {     0,     0,     0,     0 };
+    bool have_ovp_nvs = false;
 
-    /* Load persisted GPIB address, PSU model, custom limits, and last setpoints from NVS */
+    /* Load persisted GPIB address, PSU model, custom limits, setpoints, and OVP/OCP from NVS */
     nvs_handle_t h;
     if (nvs_open("psu_cfg", NVS_READONLY, &h) == ESP_OK) {
         uint8_t v = 0;
@@ -167,15 +176,25 @@ void psu_state_init(void)
         (void)nvs_get_blob(h, "vset_arr", def_v, &sz);
         sz = sizeof(def_i);
         (void)nvs_get_blob(h, "iset_arr", def_i, &sz);
+        sz = sizeof(def_ovp);
+        if (nvs_get_blob(h, "ovp_arr", def_ovp, &sz) == ESP_OK && sz == sizeof(def_ovp)) {
+            have_ovp_nvs = true;
+        }
+        sz = sizeof(def_ocp);
+        (void)nvs_get_blob(h, "ocp_arr", def_ocp, &sz);
         nvs_close(h);
     }
     espnow_link_set_gpib_addr(s_state.gpib_addr);
 
     for (int i = 0; i < PSU_NUM_CHANNELS; i++) {
         const psu_ch_range_t *r = &s_state.profile.ch[i];
+        uint32_t ovp_max = r->max_mv + (r->max_mv / 10U); /* +10% OVP headroom (e.g. 22V / 55V) */
+        uint32_t ovp_init = have_ovp_nvs ? clamp_u32(def_ovp[i], 1000U, ovp_max) : ovp_max;
         s_state.ch[i] = (psu_ch_telemetry_t){
             .vset_mv   = clamp_u32(def_v[i], r->min_mv, r->max_mv),
             .iset_ma   = clamp_u32(def_i[i], r->min_ma, r->max_ma),
+            .ovp_mv    = ovp_init,
+            .ocp_en    = def_ocp[i] ? 1 : 0,
             .output_on = 0,
             .reg_mode  = PSU_REG_OFF,
         };
@@ -215,6 +234,29 @@ void psu_state_set_iset(uint8_t ch, uint32_t ma)
     save_setpoints_nvs();
     xSemaphoreGive(s_mutex);
     espnow_link_send_set(ch, PSU_CMD_FIELD_ISET, 0, clamped, false);
+}
+
+void psu_state_set_ovp(uint8_t ch, uint32_t ovp_mv)
+{
+    if (ch >= PSU_NUM_CHANNELS) return;
+    xSemaphoreTake(s_mutex, portMAX_DELAY);
+    const psu_ch_range_t *r = &s_state.profile.ch[ch];
+    uint32_t ovp_max = r->max_mv + (r->max_mv / 10U);
+    uint32_t clamped = clamp_u32(ovp_mv, 1000U, ovp_max);
+    s_state.ch[ch].ovp_mv = clamped;
+    save_setpoints_nvs();
+    xSemaphoreGive(s_mutex);
+    espnow_link_send_prot(ch, PSU_CMD_FIELD_OVP, clamped, false);
+}
+
+void psu_state_set_ocp(uint8_t ch, bool ocp_en)
+{
+    if (ch >= PSU_NUM_CHANNELS) return;
+    xSemaphoreTake(s_mutex, portMAX_DELAY);
+    s_state.ch[ch].ocp_en = ocp_en ? 1 : 0;
+    save_setpoints_nvs();
+    xSemaphoreGive(s_mutex);
+    espnow_link_send_prot(ch, PSU_CMD_FIELD_OCP, 0, ocp_en);
 }
 
 void psu_state_set_profile(uint8_t model_id, const psu_profile_t *custom_opt)
@@ -319,8 +361,10 @@ void psu_state_apply_telemetry(const psu_pkt_telemetry_t *tel)
     if (!tel) return;
     bool do_restore = false;
     uint8_t restore_n = 0;
-    uint32_t restore_v[PSU_NUM_CHANNELS] = {0};
-    uint32_t restore_i[PSU_NUM_CHANNELS] = {0};
+    uint32_t restore_v[PSU_NUM_CHANNELS]   = {0};
+    uint32_t restore_i[PSU_NUM_CHANNELS]   = {0};
+    uint32_t restore_ovp[PSU_NUM_CHANNELS] = {0};
+    uint8_t  restore_ocp[PSU_NUM_CHANNELS] = {0};
 
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     s_state.fault_flags = tel->fault_flags;
@@ -328,6 +372,12 @@ void psu_state_apply_telemetry(const psu_pkt_telemetry_t *tel)
         s_state.link_state = PSU_LINK_FAILSAFE;
     } else {
         s_state.link_state = PSU_LINK_CONNECTED;
+    }
+
+    /* Preserve LCD-managed OVP/OCP settings since telemetry only polls V/I/OUT/STS */
+    for (int i = 0; i < PSU_NUM_CHANNELS; i++) {
+        restore_ovp[i] = s_state.ch[i].ovp_mv;
+        restore_ocp[i] = s_state.ch[i].ocp_en;
     }
 
     if (s_restore_setpoints_pending) {
@@ -341,6 +391,10 @@ void psu_state_apply_telemetry(const psu_pkt_telemetry_t *tel)
     }
 
     memcpy(s_state.ch, tel->ch, sizeof(s_state.ch));
+    for (int i = 0; i < PSU_NUM_CHANNELS; i++) {
+        s_state.ch[i].ovp_mv = restore_ovp[i];
+        s_state.ch[i].ocp_en = restore_ocp[i];
+    }
     if (do_restore) {
         for (int i = 0; i < restore_n && i < PSU_NUM_CHANNELS; i++) {
             s_state.ch[i].vset_mv = restore_v[i];
@@ -351,12 +405,15 @@ void psu_state_apply_telemetry(const psu_pkt_telemetry_t *tel)
     }
     xSemaphoreGive(s_mutex);
 
-    /* Push saved setpoints to the PSU on first link-up after reboot, keeping outputs OFF */
+    /* Push saved setpoints & OVP/OCP protection to PSU on first link-up, keeping outputs OFF */
     if (do_restore) {
         for (uint8_t ch = 0; ch < restore_n && ch < PSU_NUM_CHANNELS; ch++) {
             espnow_link_send_set(ch,
                                  PSU_CMD_FIELD_VSET | PSU_CMD_FIELD_ISET | PSU_CMD_FIELD_OUT,
                                  restore_v[ch], restore_i[ch], false);
+            espnow_link_send_prot(ch,
+                                  PSU_CMD_FIELD_OVP | PSU_CMD_FIELD_OCP,
+                                  restore_ovp[ch], restore_ocp[ch] != 0);
         }
     }
 }

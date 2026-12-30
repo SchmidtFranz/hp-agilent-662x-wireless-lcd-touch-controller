@@ -37,8 +37,10 @@ typedef struct {
     uint8_t ch;
     uint8_t field_mask;
     bool output_on;
+    bool ocp_en;
     uint32_t vset_mv;
     uint32_t iset_ma;
+    uint32_t ovp_mv;
 } tx_cmd_req_t;
 
 static QueueHandle_t s_tx_queue = NULL;
@@ -140,6 +142,8 @@ static void cmd_tx_task(void *arg)
             if (next.field_mask & PSU_CMD_FIELD_VSET) req.vset_mv = next.vset_mv;
             if (next.field_mask & PSU_CMD_FIELD_ISET) req.iset_ma = next.iset_ma;
             if (next.field_mask & PSU_CMD_FIELD_OUT)  req.output_on = next.output_on;
+            if (next.field_mask & PSU_CMD_FIELD_OVP)  req.ovp_mv = next.ovp_mv;
+            if (next.field_mask & PSU_CMD_FIELD_OCP)  req.ocp_en = next.ocp_en;
         }
 
         psu_pkt_cmd_set_t pkt = {0};
@@ -151,8 +155,10 @@ static void cmd_tx_task(void *arg)
         pkt.channel        = req.ch;
         pkt.field_mask     = req.field_mask;
         pkt.output_on      = req.output_on ? 1 : 0;
+        pkt.ocp_en         = req.ocp_en ? 1 : 0;
         pkt.vset_mv        = req.vset_mv;
         pkt.iset_ma        = req.iset_ma;
+        pkt.ovp_mv         = req.ovp_mv;
 
         s_pending_ack_seq = pkt.hdr.seq_id;
         s_ack_received = false;
@@ -188,6 +194,27 @@ void espnow_link_send_set(uint8_t ch, uint8_t field_mask,
     };
     if (xQueueSend(s_tx_queue, &req, 0) != pdTRUE) {
         /* Queue full: drop oldest item and push latest */
+        tx_cmd_req_t dummy;
+        xQueueReceive(s_tx_queue, &dummy, 0);
+        xQueueSend(s_tx_queue, &req, 0);
+    }
+}
+
+void espnow_link_send_prot(uint8_t ch, uint8_t field_mask,
+                           uint32_t ovp_mv, bool ocp_en)
+{
+    if (!s_ever_connected || !s_tx_queue) {
+        return;
+    }
+
+    tx_cmd_req_t req = {
+        .is_all_off = false,
+        .ch         = ch,
+        .field_mask = field_mask,
+        .ocp_en     = ocp_en,
+        .ovp_mv     = ovp_mv,
+    };
+    if (xQueueSend(s_tx_queue, &req, 0) != pdTRUE) {
         tx_cmd_req_t dummy;
         xQueueReceive(s_tx_queue, &dummy, 0);
         xQueueSend(s_tx_queue, &req, 0);

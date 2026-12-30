@@ -25,6 +25,12 @@ void espnow_link_send_set(uint8_t ch, uint8_t field_mask,
                           uint32_t vset_mv, uint32_t iset_ma, bool output_on);
 
 /**
+ * Queue a channel OVP voltage limit and/or OCP enable command to the PSU bridge.
+ */
+void espnow_link_send_prot(uint8_t ch, uint8_t field_mask,
+                           uint32_t ovp_mv, bool ocp_en);
+
+/**
  * Queue a high-priority ALL OFF command to the PSU bridge.
  */
 void espnow_link_send_all_off(void);

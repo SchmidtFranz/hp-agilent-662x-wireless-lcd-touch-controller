@@ -67,6 +67,7 @@ typedef struct {
 
 typedef enum {
     EDIT_TARGET_SETPOINT = 0,
+    EDIT_TARGET_OVP,
     EDIT_TARGET_CUSTOM_MIN_V,
     EDIT_TARGET_CUSTOM_MAX_V,
     EDIT_TARGET_CUSTOM_MIN_A,
@@ -104,7 +105,18 @@ typedef struct {
     lv_obj_t *addr_modal_val;
     uint8_t   edit_addr;
 
-    /* Hamburger menu: PSU model selector + Custom config modal */
+    /* Left-side fold-out menu drawer */
+    lv_obj_t *drawer_bg;
+
+    /* OCP / OVP Protection Limits page */
+    lv_obj_t *prot_modal_bg;
+    lv_obj_t *prot_rows[PSU_NUM_CHANNELS];
+    lv_obj_t *prot_ovp_lbl[PSU_NUM_CHANNELS];
+    lv_obj_t *prot_ocp_btn[PSU_NUM_CHANNELS];
+    lv_obj_t *prot_ocp_lbl[PSU_NUM_CHANNELS];
+    lv_obj_t *prot_sts_lbl[PSU_NUM_CHANNELS];
+
+    /* PSU model selector + Custom config modal */
     lv_obj_t *menu_modal_bg;
     lv_obj_t *menu_model_btns[PSU_MODEL_COUNT];
     lv_obj_t *menu_preset_panel;
@@ -234,6 +246,7 @@ static void modal_update_display(void)
 }
 
 static void menu_modal_refresh(void);
+static void prot_modal_refresh(void);
 
 static int32_t modal_parse_current_milli(void)
 {
@@ -360,6 +373,10 @@ static void on_modal_apply_click(lv_event_t *e)
             } else {
                 psu_state_set_vset(ch, val);
             }
+            break;
+        case EDIT_TARGET_OVP:
+            psu_state_set_ovp(ch, val);
+            prot_modal_refresh();
             break;
         case EDIT_TARGET_CUSTOM_MIN_V:
             s_ui.menu_custom_draft.ch[ch].min_mv = val;
@@ -713,6 +730,304 @@ static void create_addr_modal(lv_obj_t *parent)
     lv_obj_center(lo);
 }
 
+/* ---------- Left Fold-Out Drawer & OCP / OVP Limits Page ---------- */
+
+static void on_drawer_toggle(lv_event_t *e)
+{
+    (void)e;
+    if (lv_obj_has_flag(s_ui.drawer_bg, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_remove_flag(s_ui.drawer_bg, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(s_ui.drawer_bg);
+    } else {
+        lv_obj_add_flag(s_ui.drawer_bg, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void on_drawer_close(lv_event_t *e)
+{
+    (void)e;
+    lv_obj_add_flag(s_ui.drawer_bg, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void prot_modal_refresh(void)
+{
+    psu_system_state_t st;
+    psu_state_get_snapshot(&st);
+
+    char buf[24];
+    for (uint8_t ch = 0; ch < PSU_NUM_CHANNELS; ch++) {
+        if (ch < st.profile.num_channels) {
+            lv_obj_remove_flag(s_ui.prot_rows[ch], LV_OBJ_FLAG_HIDDEN);
+
+            char num[16];
+            fmt_milli(num, sizeof(num), st.ch[ch].ovp_mv, 2);
+            snprintf(buf, sizeof(buf), "%s V", num);
+            lv_label_set_text(s_ui.prot_ovp_lbl[ch], buf);
+
+            bool ocp = (st.ch[ch].ocp_en != 0);
+            lv_obj_set_style_bg_color(s_ui.prot_ocp_btn[ch],
+                ocp ? COL_AMBER_BG : lv_color_hex(0x2D333B), 0);
+            lv_obj_set_style_text_color(s_ui.prot_ocp_lbl[ch],
+                ocp ? COL_AMBER_FG : COL_TEXT_SEC, 0);
+            lv_label_set_text(s_ui.prot_ocp_lbl[ch], ocp ? "OCP: ON" : "OCP: OFF");
+
+            if (st.ch[ch].reg_mode == PSU_REG_OVP) {
+                lv_label_set_text(s_ui.prot_sts_lbl[ch], "OVP TRIP");
+                lv_obj_set_style_text_color(s_ui.prot_sts_lbl[ch], COL_RED_FG, 0);
+            } else if (st.ch[ch].reg_mode == PSU_REG_OCP) {
+                lv_label_set_text(s_ui.prot_sts_lbl[ch], "OCP TRIP");
+                lv_obj_set_style_text_color(s_ui.prot_sts_lbl[ch], COL_RED_FG, 0);
+            } else {
+                lv_label_set_text(s_ui.prot_sts_lbl[ch], "OK");
+                lv_obj_set_style_text_color(s_ui.prot_sts_lbl[ch], COL_GREEN_FG, 0);
+            }
+        } else {
+            lv_obj_add_flag(s_ui.prot_rows[ch], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
+static void on_prot_open(lv_event_t *e)
+{
+    (void)e;
+    lv_obj_add_flag(s_ui.drawer_bg, LV_OBJ_FLAG_HIDDEN);
+    prot_modal_refresh();
+    lv_obj_remove_flag(s_ui.prot_modal_bg, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(s_ui.prot_modal_bg);
+}
+
+static void on_prot_close(lv_event_t *e)
+{
+    (void)e;
+    lv_obj_add_flag(s_ui.prot_modal_bg, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void on_prot_ovp_click(lv_event_t *e)
+{
+    uint8_t ch = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+    psu_system_state_t st;
+    psu_state_get_snapshot(&st);
+    const psu_ch_range_t *r = &st.profile.ch[ch];
+    uint32_t ovp_max = r->max_mv + (r->max_mv / 10U);
+
+    char title[48];
+    snprintf(title, sizeof(title), "CH %u - OVP TRIP LIMIT", ch + 1);
+    modal_open_generic(EDIT_TARGET_OVP, ch, false, st.ch[ch].ovp_mv, 1000U, ovp_max, title);
+}
+
+static void on_prot_ocp_toggle(lv_event_t *e)
+{
+    uint8_t ch = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+    psu_system_state_t st;
+    psu_state_get_snapshot(&st);
+    psu_state_set_ocp(ch, st.ch[ch].ocp_en == 0);
+    prot_modal_refresh();
+}
+
+static void create_prot_modal(lv_obj_t *parent)
+{
+    s_ui.prot_modal_bg = lv_obj_create(parent);
+    lv_obj_set_size(s_ui.prot_modal_bg, BOARD_LCD_H_RES, BOARD_LCD_V_RES);
+    lv_obj_set_pos(s_ui.prot_modal_bg, 0, 0);
+    lv_obj_set_style_bg_color(s_ui.prot_modal_bg, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_ui.prot_modal_bg, LV_OPA_80, 0);
+    lv_obj_set_style_border_width(s_ui.prot_modal_bg, 0, 0);
+    lv_obj_set_style_radius(s_ui.prot_modal_bg, 0, 0);
+    lv_obj_remove_flag(s_ui.prot_modal_bg, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_ui.prot_modal_bg, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t *box = lv_obj_create(s_ui.prot_modal_bg);
+    lv_obj_set_size(box, 760, 480);
+    lv_obj_center(box);
+    lv_obj_set_style_bg_color(box, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(box, COL_BORDER, 0);
+    lv_obj_set_style_border_width(box, 2, 0);
+    lv_obj_set_style_radius(box, 14, 0);
+    lv_obj_set_style_pad_all(box, 20, 0);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *hdr = lv_label_create(box);
+    lv_label_set_text(hdr, "OCP / OVP PROTECTION LIMITS");
+    lv_obj_set_style_text_font(hdr, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(hdr, COL_TEXT_PRI, 0);
+    lv_obj_set_pos(hdr, 0, 0);
+
+    lv_obj_t *sub = lv_label_create(box);
+    lv_label_set_text(sub, "OVP = Over-Voltage Trip (V)   |   OCP = Shut OFF when hitting ISET   (Saved to NVS)");
+    lv_obj_set_style_text_font(sub, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(sub, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(sub, 0, 30);
+
+    /* Column headers */
+    lv_obj_t *h1 = lv_label_create(box);
+    lv_label_set_text(h1, "CHANNEL");
+    lv_obj_set_style_text_font(h1, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(h1, COL_TEXT_MUTED, 0);
+    lv_obj_set_pos(h1, 10, 64);
+
+    lv_obj_t *h2 = lv_label_create(box);
+    lv_label_set_text(h2, "OVP LIMIT");
+    lv_obj_set_style_text_font(h2, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(h2, COL_TEXT_MUTED, 0);
+    lv_obj_set_pos(h2, 165, 64);
+
+    lv_obj_t *h3 = lv_label_create(box);
+    lv_label_set_text(h3, "OCP PROTECTION");
+    lv_obj_set_style_text_font(h3, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(h3, COL_TEXT_MUTED, 0);
+    lv_obj_set_pos(h3, 395, 64);
+
+    lv_obj_t *h4 = lv_label_create(box);
+    lv_label_set_text(h4, "STATUS");
+    lv_obj_set_style_text_font(h4, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(h4, COL_TEXT_MUTED, 0);
+    lv_obj_set_pos(h4, 615, 64);
+
+    for (uint8_t ch = 0; ch < PSU_NUM_CHANNELS; ch++) {
+        lv_obj_t *row = lv_obj_create(box);
+        lv_obj_set_size(row, 716, 64);
+        lv_obj_set_pos(row, 0, 90 + ch * 72);
+        lv_obj_set_style_bg_color(row, COL_BG_INSET, 0);
+        lv_obj_set_style_border_color(row, COL_BORDER, 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_radius(row, 10, 0);
+        lv_obj_set_style_pad_all(row, 0, 0);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        s_ui.prot_rows[ch] = row;
+
+        char clbl[12];
+        snprintf(clbl, sizeof(clbl), "CH %u", ch + 1);
+        lv_obj_t *rl = lv_label_create(row);
+        lv_label_set_text(rl, clbl);
+        lv_obj_set_style_text_font(rl, &lv_font_montserrat_24, 0);
+        lv_obj_set_style_text_color(rl, lv_color_hex(CH_ACCENT_HEX[ch]), 0);
+        lv_obj_set_pos(rl, 18, 17);
+
+        /* OVP Limit tappable button */
+        lv_obj_t *ovp_btn = lv_button_create(row);
+        lv_obj_set_size(ovp_btn, 180, 46);
+        lv_obj_set_pos(ovp_btn, 150, 9);
+        lv_obj_set_ext_click_area(ovp_btn, 6);
+        lv_obj_set_style_bg_color(ovp_btn, COL_BG_BTN, 0);
+        lv_obj_set_style_bg_color(ovp_btn, COL_BG_BTN_PR, LV_STATE_PRESSED);
+        lv_obj_set_style_border_color(ovp_btn, COL_BORDER, 0);
+        lv_obj_set_style_border_width(ovp_btn, 1, 0);
+        lv_obj_set_style_radius(ovp_btn, 8, 0);
+        lv_obj_add_event_cb(ovp_btn, on_prot_ovp_click, LV_EVENT_CLICKED, (void *)(uintptr_t)ch);
+
+        s_ui.prot_ovp_lbl[ch] = lv_label_create(ovp_btn);
+        lv_label_set_text(s_ui.prot_ovp_lbl[ch], "22.00 V");
+        lv_obj_set_style_text_font(s_ui.prot_ovp_lbl[ch], &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_color(s_ui.prot_ovp_lbl[ch], COL_TEXT_PRI, 0);
+        lv_obj_center(s_ui.prot_ovp_lbl[ch]);
+
+        /* OCP Enable/Disable toggle button */
+        lv_obj_t *ocp_btn = lv_button_create(row);
+        lv_obj_set_size(ocp_btn, 176, 46);
+        lv_obj_set_pos(ocp_btn, 380, 9);
+        lv_obj_set_ext_click_area(ocp_btn, 6);
+        lv_obj_set_style_radius(ocp_btn, 8, 0);
+        lv_obj_add_event_cb(ocp_btn, on_prot_ocp_toggle, LV_EVENT_CLICKED, (void *)(uintptr_t)ch);
+        s_ui.prot_ocp_btn[ch] = ocp_btn;
+
+        s_ui.prot_ocp_lbl[ch] = lv_label_create(ocp_btn);
+        lv_label_set_text(s_ui.prot_ocp_lbl[ch], "OCP: OFF");
+        lv_obj_set_style_text_font(s_ui.prot_ocp_lbl[ch], &lv_font_montserrat_18, 0);
+        lv_obj_center(s_ui.prot_ocp_lbl[ch]);
+
+        /* Live status label */
+        s_ui.prot_sts_lbl[ch] = lv_label_create(row);
+        lv_label_set_text(s_ui.prot_sts_lbl[ch], "OK");
+        lv_obj_set_style_text_font(s_ui.prot_sts_lbl[ch], &lv_font_montserrat_18, 0);
+        lv_obj_set_style_text_color(s_ui.prot_sts_lbl[ch], COL_GREEN_FG, 0);
+        lv_obj_set_pos(s_ui.prot_sts_lbl[ch], 605, 20);
+    }
+
+    lv_obj_t *btn_done = lv_button_create(box);
+    lv_obj_set_size(btn_done, 180, 52);
+    lv_obj_align(btn_done, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_set_ext_click_area(btn_done, 6);
+    lv_obj_set_style_bg_color(btn_done, lv_color_hex(0x2E7D32), 0);
+    lv_obj_set_style_radius(btn_done, 10, 0);
+    lv_obj_add_event_cb(btn_done, on_prot_close, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *ld = lv_label_create(btn_done);
+    lv_label_set_text(ld, LV_SYMBOL_OK "  DONE");
+    lv_obj_set_style_text_font(ld, &lv_font_montserrat_20, 0);
+    lv_obj_center(ld);
+}
+
+static void on_menu_open(lv_event_t *e);
+
+static void create_nav_drawer(lv_obj_t *parent)
+{
+    /* Fullscreen dim backdrop below top bar; tapping outside closes the drawer */
+    s_ui.drawer_bg = lv_obj_create(parent);
+    lv_obj_set_size(s_ui.drawer_bg, BOARD_LCD_H_RES, BOARD_LCD_V_RES - 58);
+    lv_obj_set_pos(s_ui.drawer_bg, 0, 58);
+    lv_obj_set_style_bg_color(s_ui.drawer_bg, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_ui.drawer_bg, LV_OPA_50, 0);
+    lv_obj_set_style_border_width(s_ui.drawer_bg, 0, 0);
+    lv_obj_set_style_radius(s_ui.drawer_bg, 0, 0);
+    lv_obj_set_style_pad_all(s_ui.drawer_bg, 0, 0);
+    lv_obj_remove_flag(s_ui.drawer_bg, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_ui.drawer_bg, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(s_ui.drawer_bg, on_drawer_close, LV_EVENT_CLICKED, NULL);
+
+    /* Left fold-out tab panel */
+    lv_obj_t *panel = lv_obj_create(s_ui.drawer_bg);
+    lv_obj_set_size(panel, 280, BOARD_LCD_V_RES - 58);
+    lv_obj_set_pos(panel, 0, 0);
+    lv_obj_set_style_bg_color(panel, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(panel, COL_BORDER, 0);
+    lv_obj_set_style_border_side(panel, LV_BORDER_SIDE_RIGHT, 0);
+    lv_obj_set_style_border_width(panel, 2, 0);
+    lv_obj_set_style_radius(panel, 0, 0);
+    lv_obj_set_style_pad_all(panel, 16, 0);
+    lv_obj_remove_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *hdr = lv_label_create(panel);
+    lv_label_set_text(hdr, "MENU");
+    lv_obj_set_style_text_font(hdr, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(hdr, COL_TEXT_MUTED, 0);
+    lv_obj_set_pos(hdr, 6, 4);
+
+    /* Tab 1: OCP / OVP Limits */
+    lv_obj_t *btn_prot = lv_button_create(panel);
+    lv_obj_set_size(btn_prot, 244, 62);
+    lv_obj_set_pos(btn_prot, 0, 38);
+    lv_obj_set_ext_click_area(btn_prot, 4);
+    lv_obj_set_style_bg_color(btn_prot, COL_BG_BTN, 0);
+    lv_obj_set_style_bg_color(btn_prot, COL_BG_BTN_PR, LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(btn_prot, COL_BORDER, 0);
+    lv_obj_set_style_border_width(btn_prot, 1, 0);
+    lv_obj_set_style_radius(btn_prot, 10, 0);
+    lv_obj_add_event_cb(btn_prot, on_prot_open, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *lp = lv_label_create(btn_prot);
+    lv_label_set_text(lp, LV_SYMBOL_WARNING "   OCP / OVP Limits");
+    lv_obj_set_style_text_font(lp, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(lp, COL_AMBER_FG, 0);
+    lv_obj_align(lp, LV_ALIGN_LEFT_MID, 8, 0);
+
+    /* Tab 2: PSU Model Selector */
+    lv_obj_t *btn_model = lv_button_create(panel);
+    lv_obj_set_size(btn_model, 244, 62);
+    lv_obj_set_pos(btn_model, 0, 114);
+    lv_obj_set_ext_click_area(btn_model, 4);
+    lv_obj_set_style_bg_color(btn_model, COL_BG_BTN, 0);
+    lv_obj_set_style_bg_color(btn_model, COL_BG_BTN_PR, LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(btn_model, COL_BORDER, 0);
+    lv_obj_set_style_border_width(btn_model, 1, 0);
+    lv_obj_set_style_radius(btn_model, 10, 0);
+    lv_obj_add_event_cb(btn_model, on_menu_open, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *lm = lv_label_create(btn_model);
+    lv_label_set_text(lm, LV_SYMBOL_SETTINGS "   PSU Model");
+    lv_obj_set_style_text_font(lm, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(lm, COL_TEXT_PRI, 0);
+    lv_obj_align(lm, LV_ALIGN_LEFT_MID, 8, 0);
+}
+
 /* ---------- Hamburger Menu: PSU Model Selector & Custom Config ---------- */
 
 static void fmt_range_short(char *dst, size_t sz, const psu_ch_range_t *r)
@@ -804,12 +1119,14 @@ static void menu_modal_refresh(void)
 static void on_menu_open(lv_event_t *e)
 {
     (void)e;
+    lv_obj_add_flag(s_ui.drawer_bg, LV_OBJ_FLAG_HIDDEN);
     psu_system_state_t st;
     psu_state_get_snapshot(&st);
     s_ui.menu_sel_model = st.profile.model_id;
     s_ui.menu_custom_draft = st.custom_profile;
     menu_modal_refresh();
     lv_obj_remove_flag(s_ui.menu_modal_bg, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(s_ui.menu_modal_bg);
 }
 
 static void on_menu_close(lv_event_t *e)
@@ -1069,7 +1386,7 @@ static void create_top_bar(lv_obj_t *scr)
     lv_obj_set_style_pad_all(bar, 0, 0);
     lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* Hamburger Menu button */
+    /* Hamburger Menu button (folds out left navigation drawer) */
     lv_obj_t *menu_btn = lv_button_create(bar);
     lv_obj_set_size(menu_btn, 38, 36);
     lv_obj_set_pos(menu_btn, 8, 11);
@@ -1078,7 +1395,7 @@ static void create_top_bar(lv_obj_t *scr)
     lv_obj_set_style_bg_color(menu_btn, COL_BG_BTN_PR, LV_STATE_PRESSED);
     lv_obj_set_style_radius(menu_btn, 8, 0);
     lv_obj_set_style_pad_all(menu_btn, 0, 0);
-    lv_obj_add_event_cb(menu_btn, on_menu_open, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(menu_btn, on_drawer_toggle, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t *menu_lbl = lv_label_create(menu_btn);
     lv_label_set_text(menu_lbl, LV_SYMBOL_BARS);
@@ -1356,6 +1673,8 @@ void ui_psu_create(void)
     for (uint8_t ch = 0; ch < PSU_NUM_CHANNELS; ch++) {
         create_channel_card(scr, ch);
     }
+    create_nav_drawer(scr);
+    create_prot_modal(scr);
     create_menu_modal(scr);
     create_setpoint_modal(scr);
     create_addr_modal(scr);

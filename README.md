@@ -13,8 +13,8 @@ The system pairs a portable **Waveshare ESP32-S3-Touch-LCD-7B** touchscreen cont
 - **Portable 7" 1024×600 Capacitive Touchscreen UI (LVGL 9):**
   - Dark bench-instrument theme with color-coded channel cards (`CH1`–`CH4`), `CV`/`CC`/`OVP`/`OCP`/`OFF` badges, and per-channel + total power (`W`).
   - **Fixed-slot tabular readouts** (`V`, `A`, `W`) — every digit and unit occupies a dedicated fixed position so values never shift horizontally.
-  - **Hamburger menu (`≡`)** with presets for all HP/Agilent **6621A–6629A** models plus **Custom** (1–4 outputs, per-channel Min/Max Voltage & Current).
-  - **Persistent NVS storage** for PSU model, custom limits, GPIB address (`1–30`), and last set voltages/currents (all outputs always boot safely **OFF**).
+  - **Left-side fold-out menu (`≡`)** with an **OCP / OVP Protection Limits** page (per-channel OVP voltage trip + OCP enable toggle) and a **PSU Model** selector (presets for all HP/Agilent **6621A–6629A** models plus **Custom** 1–4 outputs).
+  - **Persistent NVS storage** for PSU model, custom limits, GPIB address (`1–30`), last set voltages/currents, and OVP/OCP limits (all outputs always boot safely **OFF**).
   - **20%–100% backlight control** (20% steps) and calibrated **1S Li-Ion/LiPo battery voltage + % gauge**.
 - **Fast HP-IB Command & Polling Engine:**
   - **HP-IB semicolon (`;`) command chaining** (`OUT 1,0;OUT 2,0;OUT 3,0;OUT 4,0` cuts all outputs in one GPIB message), instant command preemption, and active-channel priority polling.

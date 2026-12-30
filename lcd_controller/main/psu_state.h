@@ -68,6 +68,8 @@ void psu_state_get_snapshot(psu_system_state_t *out);
 /* User control actions */
 void psu_state_set_vset(uint8_t ch, uint32_t mv);
 void psu_state_set_iset(uint8_t ch, uint32_t ma);
+void psu_state_set_ovp(uint8_t ch, uint32_t ovp_mv);
+void psu_state_set_ocp(uint8_t ch, bool ocp_en);
 void psu_state_set_output(uint8_t ch, bool on);
 void psu_state_toggle_output(uint8_t ch);
 void psu_state_all_off(void);
