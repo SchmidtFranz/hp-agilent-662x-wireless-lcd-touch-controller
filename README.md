@@ -53,6 +53,8 @@ flowchart LR
 
 ## Bill of Materials
 
+> **Note on the GPIB Interface Stage:** The `ESP32-WROOM-32 + MAX14931EASE+ + Arduino Nano` bridge documented below is just one way to build the GPIB interface — it was assembled this way simply because those parts were already on hand. Because `psu_bridge` communicates using standard AR488/Prologix serial commands, the GPIB interface stage is completely interchangeable. Check the upstream **[Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488)** repository and manual for other supported options (such as different Arduino boards, SN7516x GPIB buffer/transceiver ICs, prebuilt AR488 PCBs, or running AR488 directly on an ESP32).
+
 | Component | Details | Role |
 |---|---|---|
 | **Waveshare ESP32-S3-Touch-LCD-7B** | 7" 1024×600 RGB LCD, GT911 touch, CH32V003 IO ext (`0x24`), 16 MB Flash, 8 MB PSRAM | Portable wireless touchscreen controller |

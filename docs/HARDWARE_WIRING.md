@@ -2,6 +2,8 @@
 
 This document describes the complete hardware interconnections for the wireless HP/Agilent 662xA controller system.
 
+> **Flexible GPIB Interface Options:** The `ESP32-WROOM-32 + MAX14931EASE+ + Arduino Nano` combination below was chosen simply because those parts were already on hand. The GPIB interface stage is completely variable — any AR488/Prologix-compatible serial GPIB interface can be used instead. See the upstream **[Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488)** repository for all supported microcontroller boards, pin layouts, SN7516x bus transceiver circuits, and prebuilt adapter options.
+
 ---
 
 ## 1. ESP32-WROOM-32 ↔ MAX14931EASE+ ↔ Arduino Nano
