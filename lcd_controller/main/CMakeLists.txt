@@ -1,0 +1,17 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "board_7b.c"
+        "psu_state.c"
+        "ui_psu.c"
+        "espnow_link.c"
+    INCLUDE_DIRS
+        "."
+        "../../shared"
+    REQUIRES
+        driver
+        esp_lcd
+        esp_timer
+        esp_wifi
+        nvs_flash
+)

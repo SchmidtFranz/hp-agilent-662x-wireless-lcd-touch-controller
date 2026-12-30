@@ -1,0 +1,14 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "ar488_6624a.c"
+    INCLUDE_DIRS
+        "."
+        "../../shared"
+    REQUIRES
+        esp_driver_gpio
+        esp_driver_uart
+        esp_wifi
+        esp_timer
+        nvs_flash
+)

@@ -1,0 +1,17 @@
+# ESP-IDF build artifacts and fetched components
+**/build/
+**/managed_components/
+**/sdkconfig
+**/sdkconfig.old
+
+# Upstream AR488 extras not used in this build
+ar488/Archive/
+ar488/Contributed/
+ar488/src-refactored/
+ar488/AR488-manual.pdf
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
