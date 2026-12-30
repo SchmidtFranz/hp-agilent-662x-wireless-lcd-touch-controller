@@ -1,8 +1,8 @@
 # Wireless Touchscreen Controller for HP/Agilent 662xA Power Supplies
 
-A wireless, battery-powered 7-inch benchtop touch controller for **HP/Agilent 662xA** multi-channel GPIB system DC power supplies (designed and verified on an **HP 6624A**, with built-in presets for the entire **6621A–6629A** series plus a **Custom 1–4 channel** configuration).
+A wireless, battery-powered 7-inch benchtop touch controller for **HP/Agilent 662xA** multi-channel GPIB system DC power supplies (tested on an **HP 6624A**, with built-in presets for the entire **6621A–6629A** series plus a **Custom 1–4 channel** configuration).
 
-The system places a compact, galvanically isolated GPIB bridge at the rear of the power supply and connects over **ESP-NOW** to a portable **Waveshare ESP32-S3-Touch-LCD-7B** touchscreen controller on the bench.
+The system pairs a portable **Waveshare ESP32-S3-Touch-LCD-7B** touchscreen controller on the bench over **ESP-NOW** with an **ESP32-WROOM-32** bridge connected to an **AR488** GPIB adapter at the rear of the power supply.
 
 ![Touchscreen UI Preview (Demo Mode — 2 Channels ON, 2 OFF)](docs/images/ui_preview.png)
 
@@ -16,15 +16,14 @@ The system places a compact, galvanically isolated GPIB bridge at the rear of th
   - **Hamburger menu (`≡`)** with presets for all HP/Agilent **6621A–6629A** models plus **Custom** (1–4 outputs, per-channel Min/Max Voltage & Current).
   - **Persistent NVS storage** for PSU model, custom limits, GPIB address (`1–30`), and last set voltages/currents (all outputs always boot safely **OFF**).
   - **20%–100% backlight control** (20% steps) and calibrated **1S Li-Ion/LiPo battery voltage + % gauge**.
-- **Low-Latency Galvanically Isolated GPIB Bridge:**
-  - **MAX14931EASE+** digital isolator provides full galvanic isolation and 3.3 V ↔ 5 V level shifting between the ESP32 and the GPIB-connected Arduino Nano.
-  - **Arduino Nano running patched AR488** (`SoftwareSerial` on `D6`/`D13` at `19200` baud, patched `++auto 2` query detection for HP-IB queries like `VOUT? 1`).
-  - **HP-IB semicolon (`;`) command chaining** (`OUT 1,0;OUT 2,0;OUT 3,0;OUT 4,0` cuts all 4 outputs simultaneously in a single GPIB message), instant command preemption, and active-channel priority polling.
+- **Fast HP-IB Command & Polling Engine:**
+  - **HP-IB semicolon (`;`) command chaining** (`OUT 1,0;OUT 2,0;OUT 3,0;OUT 4,0` cuts all outputs in one GPIB message), instant command preemption, and active-channel priority polling.
+  - Works with any **AR488** serial GPIB adapter (includes a small `++auto 2` patch for HP-IB queries like `VOUT? 1`).
 - **Safety-First Wireless Link (ESP-NOW):**
   - Peer MAC whitelisting + application-layer **CRC-16/CCITT** on every packet.
   - **Autonomous 3.0 s heartbeat failsafe watchdog** on the PSU bridge automatically shuts all outputs OFF if the wireless link drops (toggleable from the UI).
-  - **Closed-loop readback verification** on commands, sequence-ID deduplication, and **Safe Boot** (`OUT 1..4,0`).
-  - **Static bridge & Nano firmware:** GPIB address (`1–30`) is configured on the touchscreen and pushed dynamically to the bridge in every heartbeat.
+  - **Closed-loop readback verification**, sequence-ID deduplication, and **Safe Boot** (`OUT 1..4,0`).
+  - **Dynamic GPIB address (`1–30`):** Configured on the touchscreen and synced to the bridge automatically in every heartbeat.
 
 ---
 
@@ -33,38 +32,27 @@ The system places a compact, galvanically isolated GPIB bridge at the rear of th
 ```mermaid
 flowchart LR
     subgraph Bench["Benchtop Controller (Portable / 1S Li-Ion)"]
-        LCD["Waveshare ESP32-S3-Touch-LCD-7B\n(lcd_controller)\n1024x600 LVGL 9 + GT911\nCH32V003 IO Ext / Bat ADC"]
+        LCD["Waveshare ESP32-S3-Touch-LCD-7B\n(lcd_controller)\n1024x600 LVGL 9 + GT911"]
     end
 
-    subgraph Rear["PSU Rear Panel (Galvanically Isolated)"]
-        ESP["ESP32-WROOM-32\n(psu_bridge)\nESP-NOW Server + Safety Watchdog\nHP-IB Command Engine"]
-        ISO["MAX14931EASE+\n3.3V <-> 5V\nGalvanic Isolator"]
-        NANO["Arduino Nano\n(AR488 v0.53.46)\nSoftwareSerial D6/D13 @ 19200\nPatched ++auto 2"]
-        PSU["HP/Agilent 6624A\n(662xA Series)\nGPIB Address 1-30"]
+    subgraph Rear["PSU Rear Panel"]
+        ESP["ESP32-WROOM-32\n(psu_bridge)\nESP-NOW + Safety Watchdog\nHP-IB Command Engine"]
+        GPIB["AR488 GPIB Interface\n(Hardware-flexible — see\nTwilight-Logic/AR488)"]
+        PSU["HP/Agilent 662xA\nGPIB Address 1-30"]
     end
 
     LCD <== "ESP-NOW (Ch 6)\nCRC-16 + 500ms Heartbeat" ==> ESP
-    ESP <== "UART2 (G17 TX / G16 RX)\n19200 8N1" ==> ISO
-    ISO <== "SoftwareSerial (D6 RX / D13 TX)\n19200 8N1" ==> NANO
-    NANO <== "IEEE-488 / GPIB\n24-pin Centronics" ==> PSU
+    ESP <== "UART (19200 8N1)" ==> GPIB
+    GPIB <== "IEEE-488 / GPIB" ==> PSU
 ```
 
 ---
 
-## Bill of Materials
+## Hardware Overview
 
-> **Note on the GPIB Interface Stage:** The `ESP32-WROOM-32 + MAX14931EASE+ + Arduino Nano` bridge documented below is just one way to build the GPIB interface — it was assembled this way simply because those parts were already on hand. Because `psu_bridge` communicates using standard AR488/Prologix serial commands, the GPIB interface stage is completely interchangeable. Check the upstream **[Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488)** repository and manual for other supported options (such as different Arduino boards, SN7516x GPIB buffer/transceiver ICs, prebuilt AR488 PCBs, or running AR488 directly on an ESP32).
-
-| Component | Details | Role |
-|---|---|---|
-| **Waveshare ESP32-S3-Touch-LCD-7B** | 7" 1024×600 RGB LCD, GT911 touch, CH32V003 IO ext (`0x24`), 16 MB Flash, 8 MB PSRAM | Portable wireless touchscreen controller |
-| **1S 18650 Li-Ion Cell** | 3.7 V nominal, ≥3 A discharge rating | Optional portable battery power for 7B LCD |
-| **ESP32-WROOM-32 Dev Board** | ESP32-D0WDQ6, CP2102 USB-UART | PSU-side ESP-NOW bridge & HP-IB engine |
-| **MAX14931EASE+** | 16-SOIC 3-fwd / 1-rev digital isolator (2.75 kVrms) | Galvanic isolation + 3.3 V ↔ 5 V UART level shifting |
-| **2× Decoupling Capacitors** | 100 nF ceramic (or film) on `VDDA–GNDA` and `VDDB–GNDB` | Isolator power-rail decoupling |
-| **Arduino Nano (ATmega328P)** | 5 V, 16 MHz | AR488 GPIB bit-bang interface |
-| **24-Pin IEEE-488 / GPIB Connector** | Centronics male GPIB plug | Direct connection to HP 6624A rear GPIB port |
-| **5 V USB Power Supply** | Dedicated 5 V supply for rear bridge | Powers ESP32 + Nano during PSU operation |
+- **Benchtop Controller:** **Waveshare ESP32-S3-Touch-LCD-7B** (7" 1024×600 RGB LCD, GT911 capacitive touch, CH32V003 IO extension, optional 1S 18650 Li-Ion battery).
+- **Wireless Bridge:** **ESP32-WROOM-32** (`psu_bridge`, UART2 on `GPIO 17` TX / `GPIO 16` RX at `19200` baud).
+- **GPIB Interface (Variable):** Any serial **AR488** GPIB adapter works. Check the upstream **[Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488)** repository and manual for all supported boards, pin layouts, SN7516x transceiver options, and adapter PCBs. *(My personal build in `ar488/` uses an Arduino Nano + MAX14931EASE+ isolator simply because those were the parts I had on hand; see [docs/HARDWARE_WIRING.md](docs/HARDWARE_WIRING.md) for that example wiring.)*
 
 ---
 
@@ -73,43 +61,31 @@ flowchart LR
 ```text
 .
 ├── README.md                      # Project overview and build/flash guide
+├── LICENSE                        # MIT License (original firmware & docs)
+├── THIRD_PARTY_LICENSES.md        # Third-party libraries & GPLv3 attribution
 ├── docs/
 │   ├── images/ui_preview.png      # 1024x600 UI preview (2 ON / 2 OFF demo mode)
-│   ├── HARDWARE_WIRING.md         # Complete pinouts, MAX14931 isolation wiring, GPIB & 7B notes
-│   ├── PROTOCOL_AND_SAFETY.md     # ESP-NOW binary protocol, CRC-16, failsafe, HP-IB optimization
+│   ├── HARDWARE_WIRING.md         # Waveshare 7B hardware config + example GPIB wiring
+│   ├── PROTOCOL_AND_SAFETY.md     # ESP-NOW binary protocol, CRC-16, failsafe, HP-IB engine
 │   └── UI_AND_OPERATION.md        # Touchscreen UI guide, 662xA presets, Custom PSU config, NVS
 ├── enclosure/                     # Reserved for 3D printable case/enclosure STEP/STL files
 ├── shared/
 │   └── psu_protocol.h             # Shared packed ESP-NOW packet structs, CRC-16, peer MACs
 ├── lcd_controller/                # ESP-IDF v6.1.1 firmware for Waveshare ESP32-S3-Touch-LCD-7B
-│   ├── CMakeLists.txt
-│   ├── partitions.csv
-│   ├── sdkconfig.defaults
-│   ├── dependencies.lock
-│   └── main/
-│       ├── main.c                 # LVGL 9 init, GT911 touch, 10 Hz refresh loop
-│       ├── board_7b.h / .c        # CH32V003 IO ext, RGB LCD timings, calibrated battery ADC
-│       ├── psu_state.h / .c       # Thread-safe state, 662xA presets, Custom limits, NVS persistence
-│       ├── espnow_link.h / .c     # Async non-blocking ESP-NOW TX/RX, coalescing, 500 ms heartbeat
-│       └── ui_psu.h / .c          # 1024x600 UI, fixed-slot tabular digits, modals, hamburger menu
+│   └── main/                      # board_7b, psu_state, espnow_link, ui_psu, main
 ├── psu_bridge/                    # ESP-IDF v6.1.1 firmware for PSU-side ESP32-WROOM-32
-│   ├── CMakeLists.txt
-│   ├── sdkconfig.defaults
-│   └── main/
-│       ├── main.c                 # ESP-NOW server, 3.0 s failsafe watchdog, priority command loop
-│       └── ar488_6624a.h / .c     # UART2 @ 19200, ++auto 2 queries, ';' chaining, desync protection
-└── ar488/                         # Configured Arduino Nano AR488 v0.53.46 firmware (GPLv3)
+│   └── main/                      # ar488_6624a, main
+└── ar488/                         # Example AR488 v0.53.46 firmware for Arduino Nano (GPLv3)
     ├── COPYING
-    ├── README.md
-    └── src/AR488/                 # AR488_NANO, SoftwareSerial D6/D13 @ 19200, patched ++auto 2
+    └── src/AR488/                 # Includes the 1-line ++auto 2 query patch for HP-IB
 ```
 
 ---
 
 ## Detailed Documentation
 
-- **[Hardware & Wiring Guide](docs/HARDWARE_WIRING.md)** — MAX14931EASE+ pin-by-pin schematic, Arduino Nano GPIB pinout, Waveshare 7B hardware details, and power/isolation guidance.
-- **[Wireless Protocol & Safety Architecture](docs/PROTOCOL_AND_SAFETY.md)** — ESP-NOW packet specification, CRC-16/CCITT, autonomous failsafe watchdog, HP-IB command chaining, and active-channel polling.
+- **[Hardware & Wiring Guide](docs/HARDWARE_WIRING.md)** — Waveshare 7B hardware configuration and example UART/GPIB bridge wiring.
+- **[Wireless Protocol & Safety Architecture](docs/PROTOCOL_AND_SAFETY.md)** — ESP-NOW packet specification, CRC-16/CCITT, autonomous failsafe watchdog, HP-IB chaining, and active-channel polling.
 - **[Touchscreen UI & Operation Guide](docs/UI_AND_OPERATION.md)** — Full 662xA model table, Custom 1–4 channel configuration, NVS persistence behavior, and operating notes.
 
 ---
@@ -118,8 +94,8 @@ flowchart LR
 
 ### Prerequisites
 
-- **ESP-IDF v6.1.1** (used for both `lcd_controller` and `psu_bridge`)
-- **Arduino CLI** (or Arduino IDE) with `arduino:avr` core (`arduino:avr:nano`)
+- **ESP-IDF v6.1.1** (for `lcd_controller` and `psu_bridge`)
+- **Arduino CLI** or Arduino IDE (for your chosen AR488 board)
 
 ### 1. Configure Peer MAC Addresses
 
@@ -130,18 +106,15 @@ Edit `shared/psu_protocol.h` to match the Wi-Fi STA MAC addresses of your two ES
 #define PSU_BRIDGE_MAC_INIT { 0x08, 0x3A, 0xF2, 0x51, 0x14, 0xD0 }
 ```
 
-### 2. Flash Arduino Nano (AR488)
+### 2. Flash Your AR488 GPIB Adapter
+
+Configure [Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488) for your chosen board/pinout at `19200` baud (or use the included Arduino Nano build in `ar488/src/AR488`). Apply the 1-line `isQuery` patch (`memchr(buffr, '?', dsize) != NULL` in `AR488.ino`) so `++auto 2` works on HP-IB queries like `VOUT? 1`.
 
 ```powershell
+# Example for the included Arduino Nano build:
 arduino-cli compile --fqbn arduino:avr:nano ar488/src/AR488
 arduino-cli upload -p COM12 --fqbn arduino:avr:nano ar488/src/AR488
 ```
-
-Key AR488 customizations already applied in `ar488/src/AR488/`:
-- `#define AR488_NANO`
-- `#define AR_SERIAL_SWPORT` on `SW_SERIAL_RX_PIN 6` (`D6`) and `SW_SERIAL_TX_PIN 13` (`D13`) at `19200` baud
-- `LED_BUILTIN` (`D13`) initialization guarded so `SoftwareSerial` TX stays idle HIGH
-- `isQuery` check updated to `memchr(buffr, '?', dsize) != NULL` so `++auto 2` auto-reads HP-IB queries such as `VOUT? 1`
 
 ### 3. Build & Flash Remote PSU Bridge (`psu_bridge`)
 
@@ -171,5 +144,5 @@ idf.py -p COM5 flash
   - **Espressif `esp_lvgl_port`** (`v2.9.3`, Apache-2.0) — LVGL ↔ ESP-IDF display/touch bridge
   - **Espressif `esp_lcd_touch` / `esp_lcd_touch_gt911`** (`v1.2.1` / `v1.2.2`, Apache-2.0) — GT911 capacitive touch driver
   - **Espressif ESP-IDF** (`v6.1.1`, Apache-2.0) — RGB LCD, I²C, ESP-NOW, UART, NVS
-- **Arduino Nano GPIB firmware** (`ar488/`) is a separate standalone firmware binary (communicating with `psu_bridge` strictly over an isolated UART serial link) based on [Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488) (`v0.53.46`, by John Chajecki, inspired by Emanuele Girlando; includes Rob Tillaart's `DEVNULL` v0.1.5 under MIT) and remains licensed under the **GNU General Public License v3.0** (see [`ar488/COPYING`](ar488/COPYING)).
+- **AR488 GPIB firmware** (`ar488/`) is a separate standalone firmware binary based on [Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488) (`v0.53.46`, by John Chajecki, inspired by Emanuele Girlando; includes Rob Tillaart's `DEVNULL` v0.1.5 under MIT) under the **GNU General Public License v3.0** (see [`ar488/COPYING`](ar488/COPYING)).
 - See **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)** for the full dependency and license breakdown.

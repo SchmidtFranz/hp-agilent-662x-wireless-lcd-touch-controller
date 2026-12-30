@@ -53,7 +53,7 @@ Every packet is packed (`__attribute__((packed))`) and carries:
 
 ### AR488 Configuration (`19200` baud + Patched `++auto 2`)
 
-On boot (and whenever the GPIB address changes from the LCD), `psu_bridge` configures the Nano:
+On boot (and whenever the GPIB address changes from the LCD), `psu_bridge` configures the AR488 adapter:
 
 ```text
 ++mode 1
@@ -64,7 +64,7 @@ On boot (and whenever the GPIB address changes from the LCD), `psu_bridge` confi
 ++ifc
 ```
 
-Because legacy HP 662xA queries put the channel number *after* the question mark (e.g. `VOUT? 1`, `IOUT? 2`), `ar488/src/AR488/AR488.ino` is patched so `isQuery` checks `memchr(buffr, '?', dsize) != NULL`. This allows `++auto 2` to immediately read the instrument response without sending a separate `++read eoi` command, cutting query latency in half.
+Because legacy HP 662xA queries put the channel number *after* the question mark (e.g. `VOUT? 1`, `IOUT? 2`), `AR488.ino` is patched so `isQuery` checks `memchr(buffr, '?', dsize) != NULL`. This allows `++auto 2` to immediately read the instrument response without sending a separate `++read eoi` command, cutting query latency in half.
 
 ### Command Chaining & Preemption
 
