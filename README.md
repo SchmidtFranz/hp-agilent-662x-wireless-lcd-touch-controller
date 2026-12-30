@@ -4,6 +4,8 @@ A wireless, battery-powered 7-inch benchtop touch controller for **HP/Agilent 66
 
 The system places a compact, galvanically isolated GPIB bridge at the rear of the power supply and connects over **ESP-NOW** to a portable **Waveshare ESP32-S3-Touch-LCD-7B** touchscreen controller on the bench.
 
+![Touchscreen UI Preview (Demo Mode — 2 Channels ON, 2 OFF)](docs/images/ui_preview.png)
+
 ---
 
 ## Key Features
@@ -70,9 +72,11 @@ flowchart LR
 .
 ├── README.md                      # Project overview and build/flash guide
 ├── docs/
+│   ├── images/ui_preview.png      # 1024x600 UI preview (2 ON / 2 OFF demo mode)
 │   ├── HARDWARE_WIRING.md         # Complete pinouts, MAX14931 isolation wiring, GPIB & 7B notes
 │   ├── PROTOCOL_AND_SAFETY.md     # ESP-NOW binary protocol, CRC-16, failsafe, HP-IB optimization
 │   └── UI_AND_OPERATION.md        # Touchscreen UI guide, 662xA presets, Custom PSU config, NVS
+├── enclosure/                     # Reserved for 3D printable case/enclosure STEP/STL files
 ├── shared/
 │   └── psu_protocol.h             # Shared packed ESP-NOW packet structs, CRC-16, peer MACs
 ├── lcd_controller/                # ESP-IDF v6.1.1 firmware for Waveshare ESP32-S3-Touch-LCD-7B

@@ -2,6 +2,8 @@
 
 The **Waveshare ESP32-S3-Touch-LCD-7B** (`1024×600`) runs an LVGL 9 interface refreshed at **10 Hz** with per-digit dirty checking (only changed cells redraw).
 
+![Touchscreen UI Preview (Demo Mode — 2 Channels ON, 2 OFF)](images/ui_preview.png)
+
 ---
 
 ## 1. Top Status Bar
