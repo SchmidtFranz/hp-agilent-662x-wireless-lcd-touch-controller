@@ -159,5 +159,11 @@ idf.py -p COM5 flash
 
 ## Credits & Licensing
 
-- **AR488 GPIB Controller Firmware** in `ar488/` is based on [Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488) (v0.53.46) under the **GNU General Public License v3.0** (see `ar488/COPYING`).
-- Custom ESP32 firmware (`lcd_controller/`, `psu_bridge/`, `shared/`) and documentation are part of this repository.
+- **Original firmware & documentation** (`lcd_controller/`, `psu_bridge/`, `shared/`, `docs/`, `README.md`) are licensed under the **[MIT License](LICENSE)** (attribution/copyright notice required).
+- **LCD & ESP-IDF libraries** (auto-fetched via ESP-IDF Component Manager):
+  - **LVGL** (`v9.6.1`, MIT License) — UI graphics engine
+  - **Espressif `esp_lvgl_port`** (`v2.9.3`, Apache-2.0) — LVGL ↔ ESP-IDF display/touch bridge
+  - **Espressif `esp_lcd_touch` / `esp_lcd_touch_gt911`** (`v1.2.1` / `v1.2.2`, Apache-2.0) — GT911 capacitive touch driver
+  - **Espressif ESP-IDF** (`v6.1.1`, Apache-2.0) — RGB LCD, I²C, ESP-NOW, UART, NVS
+- **Arduino Nano GPIB firmware** (`ar488/`) is a modified standalone build of [Twilight-Logic/AR488](https://github.com/Twilight-Logic/AR488) (`v0.53.46`) under the **GNU General Public License v3.0** (see [`ar488/COPYING`](ar488/COPYING)).
+- See **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)** for the full dependency and license breakdown.
